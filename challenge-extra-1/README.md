@@ -1,119 +1,146 @@
 # Challenge Extra 1: get Kubernetes resources
 
 ### Apply manifests
+
 ```bash
 $ kubectl apply -f manifests/
-namespace/collector unchanged
-namespace/integration unchanged
-namespace/orcrist unchanged
-namespace/monitoring unchanged
-namespace/tools unchanged
-deployment.apps/nginx-deployment unchanged
-service/nginx-service unchanged
-pod/pod-example-orcrist unchanged
-pod/pod-nginx-tools unchanged
-pod/pod-example-integration unchanged
-pod/pod-example-monitoring unchanged
+namespace/collector created
+namespace/integration created
+namespace/orcrist created
+namespace/monitoring created
+namespace/tools created
+deployment.apps/nginx-deployment created
+service/nginx-service created
+pod/pod-example-orcrist created
+pod/pod-nginx-tools created
+pod/pod-example-integration created
+pod/pod-example-monitoring created
 ```
 
 ### Get info
+
 - Get all namespaces.
+
 ```bash
 $ kubectl get ns
-NAME              STATUS   AGE
-collector         Active   6h54m
-default           Active   7h20m
-integration       Active   6h54m
-kube-node-lease   Active   7h20m
-kube-public       Active   7h20m
-kube-system       Active   7h20m
-monitoring        Active   6h54m
-orcrist           Active   6h54m
-tools             Active   6h54m
+NAME                 STATUS   AGE
+collector            Active   19s
+default              Active   6m2s
+integration          Active   19s
+kube-node-lease      Active   6m2s
+kube-public          Active   6m2s
+kube-system          Active   6m2s
+local-path-storage   Active   5m56s
+monitoring           Active   19s
+orcrist              Active   19s
+tools                Active   19s
 ```
+
 - Get all pods from all namespaces.
+
 ```bash
 $ kubectl get pods --all-namespaces
-NAMESPACE     NAME                                  READY   STATUS    RESTARTS   AGE
-default       server-server-chart-5dd744499-xmx8k   1/1     Running   0          9m58s
-integration   pod-example-integration               1/1     Running   0          6h54m
-kube-system   coredns-7d764666f9-94pmk              1/1     Running   0          7h21m
-kube-system   etcd-minikube                         1/1     Running   0          7h21m
-kube-system   kube-apiserver-minikube               1/1     Running   0          7h21m
-kube-system   kube-controller-manager-minikube      1/1     Running   0          7h21m
-kube-system   kube-proxy-9nh8q                      1/1     Running   0          7h21m
-kube-system   kube-scheduler-minikube               1/1     Running   0          7h21m
-kube-system   storage-provisioner                   1/1     Running   0          7h21m
-monitoring    pod-example-monitoring                1/1     Running   0          6h54m
-orcrist       nginx-deployment-59f86b59ff-g5b8m     1/1     Running   0          6h54m
-orcrist       nginx-deployment-59f86b59ff-kqr6f     1/1     Running   0          6h54m
-orcrist       nginx-deployment-59f86b59ff-xvglf     1/1     Running   0          6h54m
-orcrist       pod-example-orcrist                   1/1     Running   0          6h54m
-tools         pod-nginx-tools                       1/1     Running   0          6h54m
-``` 
+NAMESPACE            NAME                                                  READY   STATUS    RESTARTS   AGE
+integration          pod-example-integration                               1/1     Running   0          18s
+kube-system          coredns-589f44dc88-ks88q                              1/1     Running   0          5m52s
+kube-system          coredns-589f44dc88-txq7l                              1/1     Running   0          5m52s
+kube-system          etcd-sre-challenge-control-plane                      1/1     Running   0          6m
+kube-system          kindnet-gmjph                                         1/1     Running   0          5m52s
+kube-system          kube-apiserver-sre-challenge-control-plane            1/1     Running   0          6m
+kube-system          kube-controller-manager-sre-challenge-control-plane   1/1     Running   0          6m
+kube-system          kube-proxy-scc7v                                      1/1     Running   0          5m52s
+kube-system          kube-scheduler-sre-challenge-control-plane            1/1     Running   0          6m
+local-path-storage   local-path-provisioner-855c7b7774-t9mhp               1/1     Running   0          5m52s
+monitoring           pod-example-monitoring                                1/1     Running   0          18s
+orcrist              nginx-deployment-59c4c87bc6-4s9kq                     1/1     Running   0          19s
+orcrist              nginx-deployment-59c4c87bc6-dmfvg                     1/1     Running   0          19s
+orcrist              nginx-deployment-59c4c87bc6-qzgjw                     1/1     Running   0          19s
+orcrist              pod-example-orcrist                                   1/1     Running   0          19s
+tools                pod-nginx-tools                                       1/1     Running   0          18s
+```
+
 - Get all resources from all namespaces.
+
 ```bash
 $ kubectl get all --all-namespaces
-NAMESPACE     NAME                                      READY   STATUS    RESTARTS   AGE
-default       pod/server-server-chart-5dd744499-xmx8k   1/1     Running   0          10m
-integration   pod/pod-example-integration               1/1     Running   0          6h55m
-kube-system   pod/coredns-7d764666f9-94pmk              1/1     Running   0          7h21m
-kube-system   pod/etcd-minikube                         1/1     Running   0          7h21m
-kube-system   pod/kube-apiserver-minikube               1/1     Running   0          7h21m
-kube-system   pod/kube-controller-manager-minikube      1/1     Running   0          7h21m
-kube-system   pod/kube-proxy-9nh8q                      1/1     Running   0          7h21m
-kube-system   pod/kube-scheduler-minikube               1/1     Running   0          7h21m
-kube-system   pod/storage-provisioner                   1/1     Running   0          7h21m
-monitoring    pod/pod-example-monitoring                1/1     Running   0          6h55m
-orcrist       pod/nginx-deployment-59f86b59ff-g5b8m     1/1     Running   0          6h55m
-orcrist       pod/nginx-deployment-59f86b59ff-kqr6f     1/1     Running   0          6h55m
-orcrist       pod/nginx-deployment-59f86b59ff-xvglf     1/1     Running   0          6h55m
-orcrist       pod/pod-example-orcrist                   1/1     Running   0          6h55m
-tools         pod/pod-nginx-tools                       1/1     Running   0          6h55m
+NAMESPACE            NAME                                                      READY   STATUS    RESTARTS   AGE
+integration          pod/pod-example-integration                               1/1     Running   0          18s
+kube-system          pod/coredns-589f44dc88-ks88q                              1/1     Running   0          5m52s
+kube-system          pod/coredns-589f44dc88-txq7l                              1/1     Running   0          5m52s
+kube-system          pod/etcd-sre-challenge-control-plane                      1/1     Running   0          6m
+kube-system          pod/kindnet-gmjph                                         1/1     Running   0          5m52s
+kube-system          pod/kube-apiserver-sre-challenge-control-plane            1/1     Running   0          6m
+kube-system          pod/kube-controller-manager-sre-challenge-control-plane   1/1     Running   0          6m
+kube-system          pod/kube-proxy-scc7v                                      1/1     Running   0          5m52s
+kube-system          pod/kube-scheduler-sre-challenge-control-plane            1/1     Running   0          6m
+local-path-storage   pod/local-path-provisioner-855c7b7774-t9mhp               1/1     Running   0          5m52s
+monitoring           pod/pod-example-monitoring                                1/1     Running   0          18s
+orcrist              pod/nginx-deployment-59c4c87bc6-4s9kq                     1/1     Running   0          19s
+orcrist              pod/nginx-deployment-59c4c87bc6-dmfvg                     1/1     Running   0          19s
+orcrist              pod/nginx-deployment-59c4c87bc6-qzgjw                     1/1     Running   0          19s
+orcrist              pod/pod-example-orcrist                                   1/1     Running   0          19s
+tools                pod/pod-nginx-tools                                       1/1     Running   0          18s
 
-NAMESPACE     NAME                          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)                  AGE
-default       service/kubernetes            ClusterIP   10.96.0.1       <none>        443/TCP                  7h21m
-default       service/server-server-chart   ClusterIP   10.98.40.215    <none>        80/TCP                   10m
-kube-system   service/kube-dns              ClusterIP   10.96.0.10      <none>        53/UDP,53/TCP,9153/TCP   7h21m
-orcrist       service/nginx-service         ClusterIP   10.104.207.53   <none>        80/TCP                   6h55m
+NAMESPACE     NAME                    TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)                  AGE
+default       service/kubernetes      ClusterIP   10.96.0.1      <none>        443/TCP                  5m59s
+kube-system   service/kube-dns        ClusterIP   10.96.0.10     <none>        53/UDP,53/TCP,9153/TCP   5m58s
+orcrist       service/nginx-service   ClusterIP   10.96.219.28   <none>        80/TCP                   19s
 
 NAMESPACE     NAME                        DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE
-kube-system   daemonset.apps/kube-proxy   1         1         1       1            1           kubernetes.io/os=linux   7h21m
+kube-system   daemonset.apps/kindnet      1         1         1       1            1           kubernetes.io/os=linux   5m56s
+kube-system   daemonset.apps/kube-proxy   1         1         1       1            1           kubernetes.io/os=linux   5m58s
 
-NAMESPACE     NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE
-default       deployment.apps/server-server-chart   1/1     1            1           10m
-kube-system   deployment.apps/coredns               1/1     1            1           7h21m
-orcrist       deployment.apps/nginx-deployment      3/3     3            3           6h55m
+NAMESPACE            NAME                                     READY   UP-TO-DATE   AVAILABLE   AGE
+kube-system          deployment.apps/coredns                  2/2     2            2           5m58s
+local-path-storage   deployment.apps/local-path-provisioner   1/1     1            1           5m56s
+orcrist              deployment.apps/nginx-deployment         3/3     3            3           19s
 
-NAMESPACE     NAME                                            DESIRED   CURRENT   READY   AGE
-default       replicaset.apps/server-server-chart-5dd744499   1         1         1       10m
-kube-system   replicaset.apps/coredns-7d764666f9              1         1         1       7h21m
-orcrist       replicaset.apps/nginx-deployment-59f86b59ff     3         3         3       6h55m
+NAMESPACE            NAME                                                DESIRED   CURRENT   READY   AGE
+kube-system          replicaset.apps/coredns-589f44dc88                  2         2         2       5m52s
+local-path-storage   replicaset.apps/local-path-provisioner-855c7b7774   1         1         1       5m52s
+orcrist              replicaset.apps/nginx-deployment-59c4c87bc6         3         3         3       19s
 ```
 
 - Get all services from namespace `orcrist`.
+
 ```bash
 $ kubectl get svc -n orcrist
-NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
-nginx-service   ClusterIP   10.104.207.53   <none>        80/TCP    6h55m
+NAME            TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+nginx-service   ClusterIP   10.96.219.28   <none>        80/TCP    19s
 ```
 
 - Get all deployments from `tools`.
+
 ```bash
 $ kubectl get deployments -n tools
 No resources found in tools namespace.
 ```
 
 - Get image from `nginx` deployment on `orcrist` namespace.
+
 ```bash
 $ kubectl get deployment nginx-deployment -n orcrist -o jsonpath='{.spec.template.spec.containers[*].image}'
-> nginx:latest
+nginx:latest
 ```
 
 - Create a `port-forward` to access `nginx` pod on `orcrist` namespace.
+
 ```bash
 $ export POD_NAME=$(kubectl get pods -n orcrist -l app=nginx -o jsonpath="{.items[0].metadata.name}")
-$ kubectl port-forward -n orcrist $POD_NAME 8080:80
-Forwarding from 127.0.0.1:8080 -> 80
-Forwarding from [::1]:8080 -> 80
+$ kubectl port-forward -n orcrist "$POD_NAME" 18081:80 &
+Forwarding from 127.0.0.1:18081 -> 80
+Forwarding from [::1]:18081 -> 80
+
+$ curl -sI http://localhost:18081/
+HTTP/1.1 200 OK
+Server: nginx/1.31.2
+Date: Thu, 09 Jul 2026 08:23:24 GMT
+Content-Type: text/html
+Content-Length: 896
+Last-Modified: Wed, 17 Jun 2026 14:40:35 GMT
+Connection: keep-alive
+ETag: "6a32b1e3-380"
+Accept-Ranges: bytes
 ```
+
+Expected result: HTTP/1.1 200 OK from nginx default page — confirmed.
