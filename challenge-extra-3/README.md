@@ -7,8 +7,10 @@ keeps this test suite fast and independent of `challenge-extra-1`/`challenge-ext
 ## Install
 
 ```bash
-helm plugin install https://github.com/helm-unittest/helm-unittest
+helm plugin install --verify=false https://github.com/helm-unittest/helm-unittest
 ```
+
+(Plugin source doesn't support signature verification; `--verify=false` skips it.)
 
 ## Test suites
 
