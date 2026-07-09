@@ -1,0 +1,24 @@
+suite: test deployment
+templates:
+  - deployment.yaml
+tests:
+  - it: should expose container port 8080
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 8080
+  - it: should build the image from repository:tag values
+    set:
+      image.repository: myrepo/server
+      image.tag: "1.2.3"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "myrepo/server:1.2.3"
+  - it: should set replica count from values
+    set:
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
