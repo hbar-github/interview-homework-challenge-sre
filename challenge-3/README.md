@@ -1,94 +1,63 @@
-# Challenge 3: Dockerize HTTP Server
+# Challenge 3: Dockerize the HTTP server
 
-The `challenge-3` is to perform dockerization of a HTTP server in `server.py`. Simply, we create a `Dockerfile` to build a Docker image then run the container locally to test the HTTP server. After that, we push the image to Docker Hub.
+`server.py` is a stdlib-only `http.server` on port 8080. It inspects the request headers directly
+(`for h in self.headers: if h == 'Challenge' and self.headers[h] == 'orcrist.org'`) and returns
+`200 Everything works!` only when that header is present with that exact value, else `404 Wrong header!`.
 
-Let me walk you through the steps to achieve this:
-1. Create a `Dockerfile` in the `challenge-3` directory.
-2. Build the image and run the container for testing.
-3. Push the image to a public Docker Hub.
-4. Test the server request with `GET` with/without the required header.
-5. Result.
-6. Clean up.
+## Dockerfile
 
-## 1. Create a `Dockerfile`
-As a reference, you can find the dockerfile content in the [`Dockerfile`](./Dockerfile) file and here is the content of the `Dockerfile`:
-- For the best practice, as you can see I merged the `RUN` commands to reduce the number of layers in the image and also added a non-root user to run the server for better security.
-```dockerfile
-FROM python:3.11-slim
+See [`Dockerfile`](./Dockerfile). Notes:
+- `python:3.11-slim` — small base, matches `server.py`'s stdlib-only dependency footprint (no `pip install` needed at all).
+- Runs as a non-root `appuser` (`-r` = system account, no login shell/home dir needed for a one-file server).
+- `PYTHONDONTWRITEBYTECODE`/`PYTHONUNBUFFERED` keep the image free of stray `.pyc` files and make
+  `docker logs` show output immediately instead of buffered.
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-WORKDIR /app
-
-COPY server.py .
-
-RUN groupadd -g 1234 customgroup && \
-    useradd -m -u 1234 -g customgroup customuser
-
-USER customuser
-
-EXPOSE 8080
-
-CMD ["python3", "server.py"]
-```
-
-## 2. Build an image and run the container
-1. Build the Docker image
-- We build the image with the image as `challenge-3:0.1` in `name:tag` format. This image name and tag will be used only for local testing purpose and then tag the image to be `orcahaeyoon/sre-interview-homwork` as the production image with `challenge-3` tag. The container is `challenge-3-http-server` for this example.
-
-For immutability, I set the image names, tags and container name as environment variables to avoid hardcoding them in the commands.
+## Build and run
 
 ```bash
-cd challenge-3/
-challenge_image="challenge-3"
-challenge_image_tag="0.1"
-prod_image="orcahaeyoon/sre-interview-homwork"
-prod_image_tag="challenge-3"
-container_name="challenge-3-http-server"
-# building the image
-docker build -t $challenge_image:$challenge_image_tag .
+docker build -t challenge3-server:solutions .
+docker run -d -p 8080:8080 --name challenge3-server challenge3-server:solutions
 ```
 
-2. Run the Docker container
-- we use very simple command to run the container with the image we just built.
-- flag:
-    - `-d`: run the container in background.
-    - `-p 8080:8080`: map port 8080 of the container to port 8080 on the host machine, so we can access the server from our local machine.
+## Test
+
 ```bash
-docker run -d -p 8080:8080 --name $container_name $challenge_image:$challenge_image_tag
+curl -si -H "Challenge: orcrist.org" http://localhost:8080/
 ```
+```
+HTTP/1.0 200 OK
+Server: SimpleHTTP/0.6 Python/3.11.15
+Date: Thu, 09 Jul 2026 08:08:54 GMT
+Content-type: text/html
 
-3. Test the server 
-- With the required header
-```bash
-curl -H "Challenge: orcrist.org" http://localhost:8080
-```
-Output: Everything works!
-
-- Also, let me give a try without header to see the difference.
-```bash
-curl http://localhost:8080
-```
-Output: Wrong header!
-
-## 4. docker hub push
-```bash
-docker tag $challenge_image:$challenge_image_tag $prod_image:$prod_image_tag
-docker push $prod_image:$prod_image_tag
-```
-
-### 5. Result
-- When we make a `GET` request to the server with the header `Challenge: orcrist.org`, the server will return:
-```
-# curl -H "Challenge: orcrist.org" http://localhost:8080
 Everything works!
 ```
 
-### 6. Clean up
-- Lets stop and remove the container after testing to free up resources. You can use the following commands:
 ```bash
-docker stop $container_name
-docker rm $container_name
-docker rmi $challenge_image:$challenge_image_tag
+curl -si http://localhost:8080/
 ```
+```
+HTTP/1.0 404 Not Found
+Server: SimpleHTTP/0.6 Python/3.11.15
+Date: Thu, 09 Jul 2026 08:08:54 GMT
+Content-type: text/html
+
+Wrong header!
+```
+
+## Answer
+
+`GET` with header `Challenge: orcrist.org` → `200 OK`, body `Everything works!`.
+Without it (or with the wrong value) → `404 Not Found`, body `Wrong header!`.
+
+## Clean up
+
+```bash
+docker stop challenge3-server && docker rm challenge3-server
+```
+
+## Registry push (not performed)
+
+The image is used locally (and loaded into the `kind` cluster for challenge-5, see that README) rather
+than pushed to a public registry — that would require a Docker Hub account/credentials scoped to this
+solution, which is out of scope here.
