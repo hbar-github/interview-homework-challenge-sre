@@ -1,70 +1,88 @@
-# Challenge Extra 2: Terraform-based Kubernetes Cluster Deployment
+# Challenge Extra 2: Terraform-provisioned cluster resources
 
 ## Overview
 
-This project demonstrates the deployment of a Kubernetes cluster using Terraform. It includes the creation of namespaces, deployments, services, and sample pods.
+Terraform config that provisions the exact same resources as `challenge-extra-1/manifests/*.yml`,
+against the `kind` cluster `sre-challenge` (see `challenge-extra-1/README.md` and the root cluster
+bootstrap docs), using the `hashicorp/kubernetes` provider:
+
+- 5 namespaces: `collector`, `integration`, `orcrist`, `monitoring`, `tools`
+- `nginx-deployment` (3 replicas) + `nginx-service` in `orcrist`
+- alpine placeholder pods: `pod-example-orcrist`, `pod-example-integration`, `pod-example-monitoring`
+- `pod-nginx-tools` in `tools`
+
+## Design: a flat root module
+
+This directory is a single, flat root module — no `environments/dev|prod` split, no nested
+`modules/`. That's a deliberate choice, not an oversight:
+
+- The challenge asks for one fixed set of resources, matching `challenge-extra-1` exactly. There is
+  no second environment, no variation between deployments, nothing that differs between "dev" and
+  "prod" — so a multi-environment module structure would add directory layers and variable
+  plumbing with nothing on the other end to abstract over.
+- Every resource here (`kubernetes_namespace`, `kubernetes_deployment`, `kubernetes_service`,
+  `kubernetes_pod`) is used exactly once (or once per `for_each` key), by exactly one caller. A
+  `modules/namespaces`, `modules/backend` split only pays for itself when a module is reused from
+  more than one place — it isn't here.
+- Six top-level `.tf` files, grouped by concern (`providers.tf`, `variables.tf`, `namespaces.tf`,
+  `workloads.tf`, `outputs.tf`), is the whole config. `terraform plan` output is easy to read
+  top-to-bottom without jumping across module boundaries.
+
+An earlier iteration of this repo had a full `environments/dev|prod` + `modules/backend|minikube|namespaces`
+tree left over from the upstream fork's own reference solution. It was removed (`git rm -r`) and replaced
+by this flat design.
+
+## Files
+
+```
+challenge-extra-2/terraform/
+├── providers.tf              # terraform + kubernetes provider block (config_path/config_context vars)
+├── variables.tf               # kubeconfig_path, kube_context, namespaces, nginx_replicas
+├── namespaces.tf               # kubernetes_namespace.this, for_each over var.namespaces
+├── workloads.tf                 # nginx deployment+service, alpine pods, pod-nginx-tools
+├── outputs.tf                    # namespaces, nginx_deployment_name, nginx_service_name
+├── terraform.tfvars.example       # kube_context = "kind-sre-challenge"
+└── .gitignore                      # .terraform/, *.tfstate*, tfplan (never committed)
+```
 
 ## Prerequisites
 
-- Terraform v1.15+
-- `kubectl` and `minikube` installed: `minikube` is running on docker driver
-
-## Review configuration
-- The example configuration in this repository creates a minikube Kubernetes cluster instance through resources and local and modules that deploys namespaces, deployments, services, and sample pods within 5 namespaces.
 ```bash
-$ cd challenge-extra-2/terraform/
-
-$ tree
-.
-├── environments
-│   ├── dev
-│   │   ├── main.tf
-│   │   ├── outputs.tf
-│   │   ├── terraform.tfvars
-│   │   └── variables.tf
-│   └── prod
-│       ├── main.tf
-│       ├── outputs.tf
-│       ├── terraform.tfvars
-│       └── variables.tf
-├── main.tf
-├── modules
-│   ├── backend
-│   │   ├── deployment.tf
-│   │   ├── locals.tf
-│   │   ├── output.tf
-│   │   ├── pod.tf
-│   │   ├── service.tf
-│   │   └── variables.tf
-│   ├── minikube
-│   │   ├── main.tf
-│   │   ├── output.tf
-│   │   ├── providers.tf
-│   │   └── variables.tf
-│   └── namespaces
-│       ├── ns.tf
-│       ├── output.tf
-│       └── variables.tf
-├── output.tf
-├── terraform.tfstate
-└── variables.tf
+export PATH="$HOME/.local/bin:$PATH"
+export KUBECONFIG="$HOME/.kube/kind-sre-challenge.yaml"
 ```
 
-### Initialize your configuration
-- To generate our execution plan, we need to initialize the Terraform configuration. This will download the necessary provider plugins and set up the backend for state management.
-```bash
-terraform init
-Initializing modules...
-Initializing provider plugins found in the configuration...
-- Reusing previous version of hashicorp/kubernetes from the dependency lock file
-- Using previously-installed hashicorp/kubernetes v2.38.0
+The `kind` cluster `sre-challenge` (Task 6) must already be up. `terraform.tfvars.example` documents
+the default context name; copy it to `terraform.tfvars` to override, or rely on the built-in
+defaults in `variables.tf` (they already point at `~/.kube/kind-sre-challenge.yaml` /
+`kind-sre-challenge`).
+
+## Usage
+
+All commands run from `challenge-extra-2/terraform/`.
+
+### Format check
+
+```
+$ terraform fmt -check -diff
+```
+
+No output, exit 0 — all files were already canonically formatted.
+
+### Init
+
+```
+$ terraform init
 
 Initializing the backend...
-
-Initializing provider plugins found in the state...
-- Reusing previous version of hashicorp/kubernetes
-- Using previously-installed hashicorp/kubernetes v2.38.0
-
+Initializing provider plugins...
+- Finding hashicorp/kubernetes versions matching "~> 2.30"...
+- Installing hashicorp/kubernetes v2.38.0...
+- Installed hashicorp/kubernetes v2.38.0 (signed by HashiCorp)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
 
 Terraform has been successfully initialized!
 
@@ -77,86 +95,73 @@ rerun this command to reinitialize your working directory. If you forget, other
 commands will detect it and remind you to do so if necessary.
 ```
 
-### Create a plan
-- To create an execution plan, run the following command:  
-    As terraform plan generates the execution plan to the `tfplan` file, you can review the plan before applying it.
+### Validate
 
-```terraform
+```
+$ terraform validate
+
+Success! The configuration is valid.
+```
+
+### Plan
+
+```
 $ terraform plan -out=tfplan
-
-Terraform used the selected providers to generate the following execution plan. Resource actions are indicated with the following symbols:
-  + create
-
-Terraform will perform the following actions:
-
-  # module.backend.kubernetes_deployment.nginx will be created
-  + resource "kubernetes_deployment" "nginx" {
-      + id               = (known after apply)
-      + wait_for_rollout = true
-
-      + metadata {
-          + generation       = (known after apply)
-          + labels           = {
-              + "app"        = "nginx"
-              + "managed-by" = "terraform"
-            }
-          + name             = "nginx-deployment"
-          + namespace        = "orcrist"
-          + resource_version = (known after apply)
-          + uid              = (known after apply)
-        }
 ...
-...
+Plan: 11 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + namespaces            = [
+      + "collector",
+      + "integration",
+      + "monitoring",
+      + "orcrist",
+      + "tools",
+    ]
+  + nginx_deployment_name = "nginx-deployment"
+  + nginx_service_name    = "nginx-service"
+
+Saved the plan to: tfplan
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply "tfplan"
 ```
 
-- Review the plan
-Through the `tfplan` file, you can perform a detailed review of the proposed changes before applying them. This allows you to ensure that the changes align with your expectations and requirements.
-As an example, you can use the following command to view the plan in a human-readable format:
-```bash
-$ terraform show tfplan
-```
-or using `jq`, you can filter specific information from the plan file.
-```bash
-jq '.terraform_version, .format_version' tfplan.json
-"1.12.0"
-"1.2"
-```
+11 resources = 5 namespaces + 1 deployment + 1 service + 3 alpine pods + 1 nginx tools pod.
 
-### Apply the plan
-- To apply the execution plan and create the resources, run the following command:
-```terraform
+### Apply
+
+```
 $ terraform apply tfplan
-module.namespaces.kubernetes_namespace.this["integration"]: Creating...
-module.namespaces.kubernetes_namespace.this["orcrist"]: Creating...
-module.namespaces.kubernetes_namespace.this["collector"]: Creating...
-module.namespaces.kubernetes_namespace.this["tools"]: Creating...
-module.namespaces.kubernetes_namespace.this["monitoring"]: Creating...
-module.namespaces.kubernetes_namespace.this["tools"]: Creation complete after 0s [id=tools]
-module.namespaces.kubernetes_namespace.this["orcrist"]: Creation complete after 0s [id=orcrist]
-module.namespaces.kubernetes_namespace.this["collector"]: Creation complete after 0s [id=collector]
-module.namespaces.kubernetes_namespace.this["integration"]: Creation complete after 0s [id=integration]
-module.namespaces.kubernetes_namespace.this["monitoring"]: Creation complete after 0s [id=monitoring]
-module.backend.kubernetes_service.nginx: Creating...
-module.backend.kubernetes_pod.example_integration: Creating...
-module.backend.kubernetes_pod.example_monitoring: Creating...
-module.backend.kubernetes_pod.nginx_tools: Creating...
-module.backend.kubernetes_pod.example_orcrist: Creating...
-module.backend.kubernetes_service.nginx: Creation complete after 0s [id=orcrist/nginx-service]
-module.backend.kubernetes_deployment.nginx: Creating...
-module.backend.kubernetes_pod.example_orcrist: Creation complete after 6s [id=orcrist/pod-example-orcrist]
-module.backend.kubernetes_pod.example_integration: Creation complete after 6s [id=integration/pod-example-integration]
-module.backend.kubernetes_pod.example_monitoring: Still creating... [00m10s elapsed]
-module.backend.kubernetes_pod.nginx_tools: Still creating... [00m10s elapsed]
-module.backend.kubernetes_deployment.nginx: Still creating... [00m10s elapsed]
-module.backend.kubernetes_pod.nginx_tools: Creation complete after 12s [id=tools/pod-nginx-tools]
-module.backend.kubernetes_pod.example_monitoring: Creation complete after 12s [id=monitoring/pod-example-monitoring]
-jmodule.backend.kubernetes_deployment.nginx: Creation complete after 15s [id=orcrist/nginx-deployment]
+
+kubernetes_namespace.this["integration"]: Creating...
+kubernetes_namespace.this["collector"]: Creating...
+kubernetes_namespace.this["tools"]: Creating...
+kubernetes_namespace.this["monitoring"]: Creating...
+kubernetes_namespace.this["orcrist"]: Creating...
+kubernetes_namespace.this["integration"]: Creation complete after 0s [id=integration]
+kubernetes_namespace.this["orcrist"]: Creation complete after 0s [id=orcrist]
+kubernetes_namespace.this["monitoring"]: Creation complete after 0s [id=monitoring]
+kubernetes_namespace.this["tools"]: Creation complete after 0s [id=tools]
+kubernetes_namespace.this["collector"]: Creation complete after 0s [id=collector]
+kubernetes_service.nginx: Creating...
+kubernetes_pod.nginx_tools: Creating...
+kubernetes_deployment.nginx: Creating...
+kubernetes_pod.alpine["pod-example-monitoring"]: Creating...
+kubernetes_pod.alpine["pod-example-orcrist"]: Creating...
+kubernetes_pod.alpine["pod-example-integration"]: Creating...
+kubernetes_service.nginx: Creation complete after 0s [id=orcrist/nginx-service]
+kubernetes_pod.alpine["pod-example-integration"]: Creation complete after 3s [id=integration/pod-example-integration]
+kubernetes_pod.alpine["pod-example-monitoring"]: Creation complete after 3s [id=monitoring/pod-example-monitoring]
+kubernetes_pod.nginx_tools: Creation complete after 7s [id=tools/pod-nginx-tools]
+kubernetes_deployment.nginx: Creation complete after 8s [id=orcrist/nginx-deployment]
+kubernetes_pod.alpine["pod-example-orcrist"]: Still creating... [00m10s elapsed]
+kubernetes_pod.alpine["pod-example-orcrist"]: Creation complete after 13s [id=orcrist/pod-example-orcrist]
 
 Apply complete! Resources: 11 added, 0 changed, 0 destroyed.
 
 Outputs:
 
-deployment_name = "nginx-deployment"
 namespaces = [
   "collector",
   "integration",
@@ -164,61 +169,77 @@ namespaces = [
   "orcrist",
   "tools",
 ]
-pod_names = [
-  "pod-example-orcrist",
-  "pod-nginx-tools",
-  "pod-example-integration",
-  "pod-example-monitoring",
-]
-service_name = "nginx-service"
+nginx_deployment_name = "nginx-deployment"
+nginx_service_name = "nginx-service"
 ```
 
-### Verify the deployment
-To verify the deployment, let's check the all resources.
-As we can see, the pods are running in their respective namespaces, and the nginx service is created in the `orcrist` namespace.
-```bash
-kubectl get all --all-namespaces
-NAMESPACE     NAME                                    READY   STATUS    RESTARTS   AGE
-integration   pod/pod-example-integration             1/1     Running   0          69s
-kube-system   pod/coredns-7d764666f9-94pmk            1/1     Running   0          11h
-kube-system   pod/etcd-minikube                       1/1     Running   0          11h
-kube-system   pod/kube-apiserver-minikube             1/1     Running   0          11h
-kube-system   pod/kube-controller-manager-minikube    1/1     Running   0          11h
-kube-system   pod/kube-proxy-9nh8q                    1/1     Running   0          11h
-kube-system   pod/kube-scheduler-minikube             1/1     Running   0          11h
-kube-system   pod/storage-provisioner                 1/1     Running   0          11h
-monitoring    pod/pod-example-monitoring              1/1     Running   0          69s
-orcrist       pod/nginx-deployment-78df899b6f-dck6v   1/1     Running   0          69s
-orcrist       pod/nginx-deployment-78df899b6f-gnb2l   1/1     Running   0          69s
-orcrist       pod/nginx-deployment-78df899b6f-k9d5v   1/1     Running   0          69s
-orcrist       pod/pod-example-orcrist                 1/1     Running   0          69s
-tools         pod/pod-nginx-tools                     1/1     Running   0          69s
+### Verify against the cluster
+
+```
+$ kubectl get all --all-namespaces
+
+NAMESPACE            NAME                                                      READY   STATUS    RESTARTS   AGE
+integration          pod/pod-example-integration                               1/1     Running   0          15s
+kube-system          pod/coredns-589f44dc88-ks88q                              1/1     Running   0          10m
+kube-system          pod/coredns-589f44dc88-txq7l                              1/1     Running   0          10m
+kube-system          pod/etcd-sre-challenge-control-plane                      1/1     Running   0          10m
+kube-system          pod/kindnet-gmjph                                         1/1     Running   0          10m
+kube-system          pod/kube-apiserver-sre-challenge-control-plane            1/1     Running   0          10m
+kube-system          pod/kube-controller-manager-sre-challenge-control-plane   1/1     Running   0          10m
+kube-system          pod/kube-proxy-scc7v                                      1/1     Running   0          10m
+kube-system          pod/kube-scheduler-sre-challenge-control-plane            1/1     Running   0          10m
+local-path-storage   pod/local-path-provisioner-855c7b7774-t9mhp               1/1     Running   0          10m
+monitoring           pod/pod-example-monitoring                                1/1     Running   0          15s
+orcrist              pod/nginx-deployment-76d6c7fc58-7fh2r                     1/1     Running   0          15s
+orcrist              pod/nginx-deployment-76d6c7fc58-7vtxp                     1/1     Running   0          15s
+orcrist              pod/nginx-deployment-76d6c7fc58-8bkv8                     1/1     Running   0          15s
+orcrist              pod/pod-example-orcrist                                   1/1     Running   0          15s
+tools                pod/pod-nginx-tools                                       1/1     Running   0          15s
 
 NAMESPACE     NAME                    TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)                  AGE
-default       service/kubernetes      ClusterIP   10.96.0.1      <none>        443/TCP                  11h
-kube-system   service/kube-dns        ClusterIP   10.96.0.10     <none>        53/UDP,53/TCP,9153/TCP   11h
-orcrist       service/nginx-service   ClusterIP   10.102.206.0   <none>        80/TCP                   69s
+default       service/kubernetes      ClusterIP   10.96.0.1      <none>        443/TCP                  10m
+kube-system   service/kube-dns        ClusterIP   10.96.0.10     <none>        53/UDP,53/TCP,9153/TCP   10m
+orcrist       service/nginx-service   ClusterIP   10.96.218.29   <none>        80/TCP                   15s
 
 NAMESPACE     NAME                        DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE
-kube-system   daemonset.apps/kube-proxy   1         1         1       1            1           kubernetes.io/os=linux   11h
+kube-system   daemonset.apps/kindnet      1         1         1       1            1           kubernetes.io/os=linux   10m
+kube-system   daemonset.apps/kube-proxy   1         1         1       1            1           kubernetes.io/os=linux   10m
 
-NAMESPACE     NAME                               READY   UP-TO-DATE   AVAILABLE   AGE
-kube-system   deployment.apps/coredns            1/1     1            1           11h
-orcrist       deployment.apps/nginx-deployment   3/3     3            3           69s
+NAMESPACE            NAME                                     READY   UP-TO-DATE   AVAILABLE   AGE
+kube-system          deployment.apps/coredns                  2/2     2            2           10m
+local-path-storage   deployment.apps/local-path-provisioner   1/1     1            1           10m
+orcrist              deployment.apps/nginx-deployment         3/3     3            3           15s
 
-NAMESPACE     NAME                                          DESIRED   CURRENT   READY   AGE
-kube-system   replicaset.apps/coredns-7d764666f9            1         1         1       11h
-orcrist       replicaset.apps/nginx-deployment-78df899b6f   3         3         3       69s
+NAMESPACE            NAME                                                DESIRED   CURRENT   READY   AGE
+kube-system          replicaset.apps/coredns-589f44dc88                  2         2         2       10m
+local-path-storage   replicaset.apps/local-path-provisioner-855c7b7774   1         1         1       10m
+orcrist              replicaset.apps/nginx-deployment-76d6c7fc58         3         3         3       15s
 ```
 
-### Clean up resources
-- To destroy the resources created by Terraform, run the following command:
-```bash
-$ terraform destroy
+All 5 namespaces present, `nginx-deployment` 3/3 ready, `nginx-service` up, and all 4 placeholder pods
+`Running` — matching Task 8's manifest-based resources (`challenge-extra-1/manifests/`) exactly.
 
-# Remove the local state files and backup files
-rm -f terraform.tfstate terraform.tfstate.backup
+### Destroy
 
-# Remove the hidden .terraform directory and lock file
-rm -rf .terraform .terraform.lock.hcl
 ```
+$ terraform destroy -auto-approve
+...
+Destroy complete! Resources: 11 destroyed.
+```
+
+```
+$ rm -f tfplan
+```
+
+Post-destroy `kubectl get all --all-namespaces` shows only the baseline `kube-system` /
+`local-path-storage` resources that ship with a fresh `kind` cluster — no leftover namespaces,
+pods, deployments, or services from this module.
+
+## Notes
+
+- `.terraform/` (provider plugin cache, ~53MB), `terraform.tfstate*`, and `tfplan` are gitignored —
+  they're local, regenerable, and shouldn't be committed. `.terraform.lock.hcl` **is** committed
+  (Terraform's own convention: it pins the exact provider version/checksums).
+- State is local (no remote backend) — fine for this exercise; a real deployment would move
+  `provider`/state config behind a backend block, which is orthogonal to the flat-vs-module
+  question above.
